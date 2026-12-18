@@ -1,0 +1,39 @@
+name: CI
+
+# End-to-end test: build the handler and the sample COBOL programs with
+# the stock GnuCOBOL from Ubuntu, start a single-node Kafka (KRaft) in
+# Docker, and run real COBOL programs against it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: GnuCOBOL 3.1 + Kafka 3.9
+    runs-on: ubuntu-24.04
+    env:
+      COB_KAFKA_BROKERS: localhost:9092
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GnuCOBOL and librdkafka
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gnucobol3 librdkafka-dev
+
+      - name: Start Kafka
+        run: ./test/kafka-up.sh
+
+      - name: Build
+        run: make all
+
+      - name: End-to-end test
+        run: make test
+
+      - name: Broker log on failure
+        if: failure()
+        run: docker logs kafkafh-broker 2>&1 | tail -100
