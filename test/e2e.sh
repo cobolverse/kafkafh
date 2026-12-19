@@ -65,6 +65,18 @@ check "read all 999 across partitions" "READ=00000999 SUM=0000000000499500 BAD=0
 check "all partitions committed" "READ=00000000" \
     "$(DD_KTOPIC="Kafka:$P?group=g-$RUN" KCHECK_MODE=READ "$BIN/kcheck" 2>&1)"
 
+if docker ps --format '{{.Names}}' | grep -qx "$KAFKA_CONTAINER"; then
+    # A transaction ends with a marker: the topic's last offset is not a record.
+    echo "== topic written in a transaction"
+    X=txn-$RUN
+    docker exec "$KAFKA_CONTAINER" /opt/kafka/bin/kafka-producer-perf-test.sh \
+        --topic "$X" --num-records 5 --record-size 20 --throughput -1 \
+        --transactional-id "t-$RUN" --transaction-duration-ms 60000 \
+        --producer-props bootstrap.servers=localhost:9092 >/dev/null 2>&1
+    check "reads up to the marker, then AT END" "read 000005 records" "$(DD_ORDERSIN="Kafka:$X?timeout=5000" "$BIN/kread" 2>&1)"
+    check "...and commits past it"              "read 000000 records" "$(DD_ORDERSIN="Kafka:$X?timeout=5000" "$BIN/kread" 2>&1)"
+fi
+
 echo "== follow mode: keep reading while new records arrive"
 ( sleep 2; DD_KTOPIC=Kafka:$B KCHECK_MODE=WRITE KCHECK_COUNT=7 "$BIN/kcheck" >/dev/null 2>&1 ) &
 check "follow=4000 picks up records written after OPEN" "READ=00000007 SUM=0000000000000028" \
