@@ -1,5 +1,10 @@
 # kafkafh: Kafka topics as COBOL sequential files
 
+[![An iridescent stag beetle, shaded with lines of C source](site/assets/card.jpg)](https://iladin.github.io/kafkafh/)
+
+**[Run it in your browser](https://iladin.github.io/kafkafh/)**: the real
+handler and the sample programs as WebAssembly, with a stand-in broker.
+
 ```cobol
            SELECT ORDERS ASSIGN TO "Kafka:orders"
                ORGANIZATION IS LINE SEQUENTIAL
@@ -79,6 +84,9 @@ DD_ORDERSIN=Kafka:orders   ./kread    # a Kafka topic, same binary
 * A message longer than the record is truncated, status 04. For binary files a
   message shorter than the minimum record length is also 04.
 * Messages with no value (tombstones) are skipped.
+* Topics written with transactions work. Uncommitted and aborted records are
+  not read (librdkafka's `isolation.level=read_committed`, its default), and
+  the markers that end a transaction are passed over.
 
 ### File status codes
 
@@ -128,7 +136,7 @@ Needs GnuCOBOL 3.1+ (`cobc`, `cob-config`), librdkafka and, for the tests, Docke
 sudo apt-get install gnucobol3 librdkafka-dev   # Ubuntu 24.04
 make                 # build/kafkafh.o and the sample programs
 make kafka-up        # single-node Kafka 3.9 (KRaft) in Docker on :9092
-make test            # 24 end-to-end checks with real COBOL programs
+make test            # 26 end-to-end checks with real COBOL programs
 make kafka-down
 ```
 
@@ -141,6 +149,10 @@ Sample programs in `examples/`:
 
 CI (`.github/workflows/ci.yml`) runs the same `make test` against a Kafka
 container on every push.
+
+No Docker? `make test-site` builds the WebAssembly version and runs most of the
+same checks on it, against the broker the web page uses. See
+[site/README.md](site/README.md).
 
 ## Limits
 
@@ -163,3 +175,8 @@ container on every push.
   24.04. Not tested yet with GnuCOBOL 3.2 or with Micro Focus/Rocket Visual
   COBOL's CALLFH (the FCD3 layout is the same, but the passthrough to the
   default handler would need Micro Focus's own entry point instead of `EXTFH`).
+
+## License
+
+[MIT](LICENSE). The libraries it links to have their own: libcob is LGPL 3 or
+later, librdkafka is BSD.
