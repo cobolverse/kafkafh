@@ -13,6 +13,14 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q gnucobol3 librdkafka-dev gdb
       - run: cobc --version | head -2; cob-config --cflags
       - run: make all CFLAGS="-g -O0 -Wall"
+      - name: kstat with C debug info
+        run: |
+          mkdir -p dbg && cd dbg
+          cobc -g -fcallfh=KAFKAFH -x -o kstat ../examples/kstat.cob ../build/kafkafh.o -lrdkafka 2>/dev/null
+          cobc -C -fcallfh=KAFKAFH -o kstat.c ../examples/kstat.cob 2>/dev/null; ls
+          export DD_KSTAT=Kafka:none-io KSTAT_MODE=IO
+          gdb -q -batch -ex run -ex bt -ex 'frame 0' -ex 'list' -ex 'info locals' ./kstat 2>&1 | tail -60
+          echo ======; grep -n 'cob_open\|cob_extfh\|fcd\|KAFKAFH' kstat.c | head -40
       - name: OPEN I-O (no broker needed) under gdb
         run: |
           cd build
