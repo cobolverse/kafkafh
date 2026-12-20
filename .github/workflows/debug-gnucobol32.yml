@@ -1,0 +1,28 @@
+# Temporary: trace the GnuCOBOL 3.2 crash. Delete with this branch.
+name: debug-gnucobol32
+on:
+  push:
+    branches: [debug/gnucobol32]
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    env:
+      COB_KAFKA_BROKERS: localhost:9092
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gnucobol3 librdkafka-dev gdb
+      - run: cobc --version | head -2; cob-config --cflags
+      - run: make all CFLAGS="-g -O0 -Wall"
+      - name: OPEN I-O (no broker needed) under gdb
+        run: |
+          cd build
+          export COB_SET_DEBUG=1 DD_KSTAT=Kafka:none-io KSTAT_MODE=IO
+          gdb -q -batch -ex run -ex bt -ex 'info registers rip' ./kstat 2>&1 | tail -40
+      - name: OPEN INPUT, no broker, under gdb
+        run: |
+          cd build
+          export COB_KAFKA_BROKERS=localhost:1 DD_KSTAT="Kafka:t?timeout=2000" KSTAT_MODE=INPUT
+          gdb -q -batch -ex run -ex bt ./kstat 2>&1 | tail -40
+      - run: ./test/kafka-up.sh
+      - name: e2e with stderr
+        run: ./test/e2e.sh 2>&1 | tail -80 || true
