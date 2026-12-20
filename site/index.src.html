@@ -9,8 +9,8 @@
 <meta property="og:title" content="kafkafh: Kafka topics as COBOL files">
 <meta property="og:description" content="As ORDERS.TXT woke one morning from uneasy dreams, it found itself transformed into a Kafka topic. The COBOL program that reads it didn't notice.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://iladin.github.io/kafkafh/">
-<meta property="og:image" content="https://iladin.github.io/kafkafh/assets/card.jpg">
+<meta property="og:url" content="https://cobolverse.github.io/kafkafh/">
+<meta property="og:image" content="https://cobolverse.github.io/kafkafh/assets/card.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -34,7 +34,7 @@
     <a href="#run">Run it</a>
     <a href="#reference">Reference</a>
     <a href="#build">Build</a>
-    <a href="https://github.com/iladin/kafkafh">GitHub</a>
+    <a href="https://github.com/cobolverse/kafkafh">GitHub</a>
   </nav>
 </header>
 
@@ -44,7 +44,7 @@
     <h1><!--wordmark--></h1>
     <p class="lead">As <code>orders.txt</code> woke one morning from uneasy dreams, it found itself transformed into a Kafka topic. The COBOL program that reads it didn’t notice.</p>
     <p>kafkafh is a file handler for GnuCOBOL. Assign a file to <code>Kafka:orders</code>, and <code>OPEN</code>, <code>READ</code>, <code>WRITE</code> and <code>CLOSE</code> work on the topic as they do on a sequential file. There is no Kafka code in the program.</p>
-    <p class="act"><a class="button" href="#run">Run it on this page</a> <a href="https://github.com/iladin/kafkafh">Source on GitHub</a></p>
+    <p class="act"><a class="button" href="#run">Run it on this page</a> <a href="https://github.com/cobolverse/kafkafh">Source on GitHub</a></p>
   </div>
 </section>
 
@@ -196,7 +196,7 @@ ORD00009 gaskets     300  0.12</textarea>
         <h2>Build it</h2>
         <p>You need GnuCOBOL 3.1 or later and librdkafka. On Ubuntu 24.04:</p>
         <pre class="term"><code><b>$</b> sudo apt-get install gnucobol3 librdkafka-dev
-<b>$</b> git clone https://github.com/iladin/kafkafh
+<b>$</b> git clone https://github.com/cobolverse/kafkafh
 <b>$</b> cd kafkafh &amp;&amp; make</code></pre>
         <p>Then compile any program with the handler linked in. Its source stays as it is.</p>
         <pre class="term"><code><b>$</b> cobc -x -fcallfh=KAFKAFH myprog.cob \
@@ -223,7 +223,7 @@ ORD00009 gaskets     300  0.12</textarea>
   <div class="text">
     <h2>Read the shadow too</h2>
     <p>This drawing has no pictures in it. The animal is <span id="chars">32,000</span> characters of C, typeset again for every frame. The colours aren’t pigment: they are what a thin film does to white light, computed wavelength by wavelength. Beetle shells do the same without the arithmetic. The shadow is the opening of Kafka’s story.</p>
-    <p>The handler is the small part of this repository. <a href="https://github.com/iladin/kafkafh">It’s on GitHub</a>, and so are <a href="https://iladin.github.io/">the compilers, fuzzers and other COBOL</a> it grew up with.</p>
+    <p>The handler is the small part of this repository. <a href="https://github.com/cobolverse/kafkafh">It’s on GitHub</a>, and so are <a href="https://iladin.github.io/">the compilers, fuzzers and other COBOL</a> it grew up with.</p>
   </div>
 </section>
 </main>
