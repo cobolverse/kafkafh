@@ -28,7 +28,16 @@ kafka-down:
 test: all
 	./test/e2e.sh
 
+# The site: the page, the handler and the samples as WebAssembly (site/README.md)
+site: site-page site-wasm
+site-page:
+	node site/tools/assemble.mjs build/site
+site-wasm:
+	site/wasm/build.sh build/site/wasm
+test-site: site
+	node site/test/handler.mjs build/site
+
 clean:
 	rm -f build/kafkafh.o $(BINS)
 
-.PHONY: all test clean kafka-up kafka-down
+.PHONY: all test clean kafka-up kafka-down site site-page site-wasm test-site

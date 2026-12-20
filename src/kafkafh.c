@@ -416,6 +416,7 @@ static int open_input(kfh_file *kf, FCD3 *fcd, rd_kafka_conf_t *conf)
     conf_set(conf, "group.id", kf->group, kf->topic);
     conf_set(conf, "enable.auto.commit", "false", kf->topic);   /* we commit at CLOSE */
     conf_set(conf, "enable.auto.offset.store", "false", kf->topic);
+    conf_set(conf, "enable.partition.eof", "true", kf->topic);  /* see part_passed */
 
     if (!(kf->rk = rd_kafka_new(RD_KAFKA_CONSUMER, conf, err, sizeof err))) {
         kfh_log(kf->topic, "can't start consumer: %s", err);
@@ -609,6 +610,18 @@ static void part_done(kfh_file *kf, kfh_part *pt)
     rd_kafka_topic_partition_list_destroy(l);
 }
 
+/*
+ * The consumer is past the snapshot without having seen its last offset.
+ * That happens when the last offsets aren't records: a transaction ends with
+ * a marker that takes up an offset but is never delivered, and aborted or
+ * expired records aren't delivered either.
+ */
+static void part_passed(kfh_file *kf, kfh_part *pt)
+{
+    if (pt->next < pt->end) pt->next = pt->end;  /* CLOSE commits past them */
+    part_done(kf, pt);
+}
+
 /* Copy a message into the COBOL record area. */
 static int deliver(kfh_file *kf, FCD3 *fcd, const rd_kafka_message_t *m)
 {
@@ -666,6 +679,8 @@ static int do_read(kfh_file *kf, FCD3 *fcd)
         }
         if (m->err) {
             if (m->err == RD_KAFKA_RESP_ERR__PARTITION_EOF) {
+                pt = find_part(kf, m->partition);
+                if (pt && m->offset >= pt->end) part_passed(kf, pt);
                 rd_kafka_message_destroy(m);
                 continue;
             }
@@ -677,6 +692,7 @@ static int do_read(kfh_file *kf, FCD3 *fcd)
         pt = find_part(kf, m->partition);
         if (!pt || (kf->follow_ms == 0 && m->offset >= pt->end)) {
             /* Arrived after OPEN in snapshot mode: not part of this "file". */
+            if (pt) part_passed(kf, pt);
             rd_kafka_message_destroy(m);
             continue;
         }

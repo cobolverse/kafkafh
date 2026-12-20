@@ -1,0 +1,68 @@
+name: Pages
+
+# Builds https://iladin.github.io/kafkafh/ from the current source: the page
+# shows src/kafkafh.c and runs it, so it has to be rebuilt when that changes.
+# Pull requests build and test; main also deploys.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -q
+          sudo apt-get install -y -q gnucobol3 librdkafka-dev emscripten m4
+
+      - name: Cache GMP and GnuCOBOL's runtime
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/wasm/out
+            build/wasm/cob
+            build/wasm/emcache
+          key: wasm-${{ runner.os }}-24.04-${{ hashFiles('site/wasm/build.sh') }}
+
+      - name: Build the site
+        run: make site
+
+      - name: Test the handler as the page runs it
+        run: node site/test/handler.mjs build/site
+
+      - name: Test the page in Chrome
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1
+          node site/test/page.mjs build/site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+          include-hidden-files: true
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

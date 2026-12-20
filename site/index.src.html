@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kafkafh: Kafka topics as COBOL files</title>
+<meta name="description" content="A file handler for GnuCOBOL. ASSIGN a file to Kafka:orders and OPEN, READ, WRITE and CLOSE work on the topic. Run it in the page: real COBOL, the real handler, in WebAssembly.">
+<meta name="theme-color" content="#e9e3f0">
+<meta property="og:title" content="kafkafh: Kafka topics as COBOL files">
+<meta property="og:description" content="As ORDERS.TXT woke one morning from uneasy dreams, it found itself transformed into a Kafka topic. The COBOL program that reads it didn't notice.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://iladin.github.io/kafkafh/">
+<meta property="og:image" content="https://iladin.github.io/kafkafh/assets/card.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/grenze-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/page.css">
+</head>
+<body>
+<a class="skip" href="#run">Skip to the live run</a>
+<div id="stage">
+  <img id="fallback" src="assets/plate.webp" alt="" width="1600" height="1000">
+  <canvas id="plate" role="img" aria-label="An engraving of a tape drive. As you scroll it comes apart and becomes a stag beetle. Every line of shading is source code."></canvas>
+  <div id="pins" aria-hidden="true"></div>
+</div>
+<div id="lens" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="home" href="#top">kafkafh</a>
+  <nav aria-label="Sections">
+    <a href="#parts">Parts</a>
+    <a href="#run">Run it</a>
+    <a href="#reference">Reference</a>
+    <a href="#build">Build</a>
+    <a href="https://github.com/iladin/kafkafh">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section id="top" class="scene" data-view="hero">
+  <div class="text">
+    <h1><!--wordmark--></h1>
+    <p class="lead">As <code>orders.txt</code> woke one morning from uneasy dreams, it found itself transformed into a Kafka topic. The COBOL program that reads it didn’t notice.</p>
+    <p>kafkafh is a file handler for GnuCOBOL. Assign a file to <code>Kafka:orders</code>, and <code>OPEN</code>, <code>READ</code>, <code>WRITE</code> and <code>CLOSE</code> work on the topic as they do on a sequential file. There is no Kafka code in the program.</p>
+    <p class="act"><a class="button" href="#run">Run it on this page</a> <a href="https://github.com/iladin/kafkafh">Source on GitHub</a></p>
+  </div>
+</section>
+
+<section id="monday" class="scene" data-view="monday">
+  <div class="text">
+    <h2>Monday, a file</h2>
+    <p>A batch job reads <code>orders.txt</code>. The program only says <code>ASSIGN TO ORDERSIN</code> and leaves the choice of file to the job script, the way a DD statement does.</p>
+    <pre class="term"><code><b>$</b> DD_ORDERSIN=orders.txt ./kread
+KREAD read 000003 records</code></pre>
+  </div>
+</section>
+
+<section class="scene between" aria-label="Franz Kafka, Die Verwandlung, 1915">
+  <blockquote lang="de" cite="https://www.gutenberg.org/ebooks/22367">
+    <p>Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte, fand er sich in seinem Bett zu einem ungeheueren Ungeziefer verwandelt.</p>
+    <footer>Franz Kafka, 1915</footer>
+  </blockquote>
+</section>
+
+<section id="tuesday" class="scene" data-view="tuesday">
+  <div class="text">
+    <h2>Tuesday, a topic</h2>
+    <p>Same binary. Only the name is different. At <code>OPEN</code> the handler looks at it: <code>Kafka:</code> means a topic, and anything else goes to GnuCOBOL’s own file handling, as before.</p>
+    <pre class="term"><code><b>$</b> DD_ORDERSIN=<mark>Kafka:orders</mark> ./kread
+KREAD read 000003 records</code></pre>
+    <p>Gregor Samsa woke up as an insect and worried about missing his train. A batch program has the same priorities. It wants its next record.</p>
+  </div>
+</section>
+
+<section id="parts" class="scene long" data-view="parts">
+  <div class="text">
+    <h2>What each part does</h2>
+    <p>Nothing here is shaded with grey. Each part is engraved with the C function that does its work, heavier where the light is weaker, so you can read the handler off the beetle. <span class="fine">Move the loupe over it, or pick a part.</span><span class="coarse">Pick a part to get close enough.</span></p>
+    <ul id="organs">
+      <li><button data-part="feeler" data-fn="kafka_spec">Feelers</button></li>
+      <li><button data-part="head" data-fn="parse_options">Head</button></li>
+      <li><button data-part="eye" data-fn="topic_partitions">Eyes</button></li>
+      <li><button data-part="pronotum" data-fn="do_open">Neck shield</button></li>
+      <li><button data-part="belly" data-fn="open_input">Belly</button></li>
+      <li><button data-part="elytron" data-fn="do_read">Shell</button></li>
+      <li><button data-part="jaw" data-fn="deliver">Jaws</button></li>
+      <li><button data-part="femur" data-fn="do_write">Thighs</button></li>
+      <li><button data-part="tibia" data-fn="do_close">Shins</button></li>
+    </ul>
+    <div id="organ" class="organ" aria-live="polite">
+      <p><code>KAFKAFH(opcode, fcd)</code> is called for every file operation in the program. <code>opcode</code> says which one, <code>fcd</code> carries the name, the record and the two-byte <code>FILE STATUS</code> that goes back.</p>
+    </div>
+  </div>
+</section>
+
+<section id="run" class="scene" data-view="run">
+  <div class="text">
+    <h2>Run it</h2>
+    <p>The handler from the repository, unchanged, with GnuCOBOL’s runtime and the sample programs, as WebAssembly. Only the broker is a stand-in: a page can’t open a socket to Kafka.</p>
+    <form id="job" class="panel" autocomplete="off">
+      <fieldset class="pick" id="program">
+        <legend class="hide">Program</legend>
+        <label><input type="radio" name="program" value="kread" checked> kread, reads a topic</label>
+        <label><input type="radio" name="program" value="kwrite"> kwrite, fills one</label>
+      </fieldset>
+      <div id="reading">
+        <div class="dd"><label for="dd">DD_ORDERSIN=</label><input id="dd" name="dd" value="Kafka:orders" spellcheck="false" autocapitalize="off"></div>
+        <p class="tries">Or
+          <span><button type="button" data-dd="orders.txt">a disk file</button>,</span>
+          <span><button type="button" data-dd="Kafka:orders?from=beginning">from the beginning</button>,</span>
+          <span><button type="button" data-dd="Kafka:orders?group=billing">another group</button>,</span>
+          <span><button type="button" data-dd="Kafka:orders?follow=8000">follow</button>,</span>
+          <button type="button" data-dd="Kafka:ordres">a typo</button>
+        </p>
+      </div>
+      <div id="writing" hidden>
+        <label for="disk">orders.txt, on disk</label>
+        <textarea id="disk" rows="3" spellcheck="false">ORD00007 bearings      8 11.20
+ORD00008 flanges      21  6.75
+ORD00009 gaskets     300  0.12</textarea>
+      </div>
+      <div class="buttons">
+        <button type="submit" class="button" id="go">Run kread</button>
+        <button type="button" id="kill" disabled>Kill the job</button>
+        <label class="check"><input type="checkbox" id="quick"> full speed</label>
+      </div>
+    </form>
+    <div class="result panel">
+      <p id="status"><output id="code">--</output> <span id="said">The FILE STATUS of every operation shows up here.</span></p>
+      <div class="listing" id="listing" tabindex="0" role="region" aria-label="Program listing"><ol></ol></div>
+      <pre class="term" id="out" aria-live="polite" aria-label="Terminal"><code></code></pre>
+    </div>
+  </div>
+  <form id="other" autocomplete="off">
+    <h3>Meanwhile, at the broker</h3>
+    <div class="line"><label for="text" class="hide">Record</label><input id="text" value="ORD00042 sprockets    12  0.25" maxlength="80" spellcheck="false"><button type="submit">Write it</button></div>
+    <div class="line">
+      <label class="check"><input type="checkbox" id="plug"> unplug it</label>
+      <label class="check"><input type="checkbox" id="three"> three partitions</label>
+      <button type="button" id="reset">Start over</button>
+    </div>
+    <p id="where" class="note" aria-live="polite"></p>
+  </form>
+</section>
+
+<section id="reference" class="sheet">
+  <div class="page">
+    <h2>What the verbs mean on a topic</h2>
+    <p class="intro">A file has an end and a topic doesn’t. The handler settles that at <code>OPEN</code>: it notes where every partition ends, and that is the end of the file for this run.</p>
+    <dl class="verbs">
+      <div><dt>OPEN INPUT</dt><dd>The file is everything from the group’s committed position, or the start of the topic, up to where the topic ended at this moment.</dd></div>
+      <div><dt>READ</dt><dd>The next message, copied into the record area. After the last one, <code>AT END</code>. Whatever arrives later belongs to the next run, unless you ask for <code>follow=</code>.</dd></div>
+      <div><dt>CLOSE, reading</dt><dd>Commits the position after the last record read. A job that dies before <code>CLOSE</code> commits nothing, so its records are read again: at least once, like restarting a batch step.</dd></div>
+      <div><dt>OPEN OUTPUT</dt><dd>Appends, because topics can only grow. A missing topic is created, with one partition unless you say otherwise, so record order is file order.</dd></div>
+      <div><dt>OPEN EXTEND</dt><dd>The same, but a missing topic is status 35. With <code>SELECT OPTIONAL</code> it is created, status 05.</dd></div>
+      <div><dt>WRITE</dt><dd>One record, one message. The producer is idempotent, so retries keep their order.</dd></div>
+      <div><dt>CLOSE, writing</dt><dd>Waits until the broker has acknowledged every message. If one failed, status 30.</dd></div>
+      <div><dt>OPEN I-O</dt><dd>Status 37. A topic can’t be rewritten in place.</dd></div>
+    </dl>
+
+    <div class="two">
+      <div>
+        <h3>File status</h3>
+        <table id="statuses">
+          <tr><th scope="row">00</th><td>It worked.</td></tr>
+          <tr><th scope="row">04</th><td>The message and the record have different lengths. Longer messages are cut.</td></tr>
+          <tr><th scope="row">05</th><td>An <code>OPTIONAL</code> topic wasn’t there.</td></tr>
+          <tr><th scope="row">10</th><td><code>AT END</code>.</td></tr>
+          <tr><th scope="row">30</th><td>The broker can’t be reached, a delivery or commit failed, or a record that should exist didn’t arrive in time. Details go to stderr.</td></tr>
+          <tr><th scope="row">31</th><td>Bad topic name, or a bad option after the <code>?</code>.</td></tr>
+          <tr><th scope="row">35</th><td>No such topic.</td></tr>
+          <tr><th scope="row">37</th><td><code>OPEN I-O</code>.</td></tr>
+          <tr><th scope="row">41 46 47 48 49</th><td>Already open; <code>READ</code> after <code>AT END</code>; <code>READ</code> on output; <code>WRITE</code> on input; <code>REWRITE</code> or <code>DELETE</code>.</td></tr>
+        </table>
+      </div>
+      <div>
+        <h3>Options</h3>
+        <p>They ride on the name: <code>Kafka:orders?group=billing&amp;key=1:8</code>.</p>
+        <table>
+          <tr><th scope="row"><code>group=</code></th><td>Whose committed position to start from. Default <code>$COB_KAFKA_GROUP</code>, or <code>cobol</code>.</td></tr>
+          <tr><th scope="row"><code>from=</code></th><td><code>beginning</code> reads the whole topic every time and commits nothing.</td></tr>
+          <tr><th scope="row"><code>key=</code></th><td><code>start:length</code>, the record bytes to send as the message key.</td></tr>
+          <tr><th scope="row"><code>partitions=</code></th><td>How many, when <code>OPEN</code> creates the topic. Default 1.</td></tr>
+          <tr><th scope="row"><code>follow=</code></th><td>Milliseconds to wait for new records before <code>AT END</code>. <code>forever</code> never ends.</td></tr>
+          <tr><th scope="row"><code>sync=</code></th><td><code>yes</code> makes each <code>WRITE</code> wait for its acknowledgement.</td></tr>
+          <tr><th scope="row"><code>timeout=</code></th><td>Milliseconds to wait for the broker. Default 10000.</td></tr>
+          <tr><th scope="row">others</th><td>Handed to librdkafka: <code>acks=all</code>, <code>compression.type=lz4</code> and so on.</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="two" id="build">
+      <div>
+        <h2>Build it</h2>
+        <p>You need GnuCOBOL 3.1 or later and librdkafka. On Ubuntu 24.04:</p>
+        <pre class="term"><code><b>$</b> sudo apt-get install gnucobol3 librdkafka-dev
+<b>$</b> git clone https://github.com/iladin/kafkafh
+<b>$</b> cd kafkafh &amp;&amp; make</code></pre>
+        <p>Then compile any program with the handler linked in. Its source stays as it is.</p>
+        <pre class="term"><code><b>$</b> cobc -x -fcallfh=KAFKAFH myprog.cob \
+    build/kafkafh.o -lrdkafka
+<b>$</b> COB_KAFKA_BROKERS=broker:9092 ./myprog</code></pre>
+        <p>Passwords and certificates belong in a properties file. Name it in <code>COB_KAFKA_CONFIG</code>.</p>
+      </div>
+      <div>
+        <h2>Know before you use it</h2>
+        <ul class="limits">
+          <li>Kafka keeps order within a partition, not between them. Use one partition when file order matters, or <code>key=</code> when order per key is enough.</li>
+          <li>Two programs with the same group read the same records. The handler takes every partition for itself, like a file, and doesn’t join a consumer pool.</li>
+          <li>Not exactly-once. A rerun of a writer writes its records again.</li>
+          <li>Only the message value reaches the record. Keys, headers and timestamps don’t.</li>
+          <li>After <code>READ</code>, the length item of a <code>RECORD VARYING</code> file isn’t updated.</li>
+          <li>Tested with GnuCOBOL 3.1.2, librdkafka 2.3 and Kafka 3.9. Rocket Visual COBOL has the same interface and hasn’t been tried yet.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="end" class="scene" data-view="end">
+  <div class="text">
+    <h2>Read the shadow too</h2>
+    <p>This drawing has no pictures in it. The animal is <span id="chars">32,000</span> characters of C, typeset again for every frame. The colours aren’t pigment: they are what a thin film does to white light, computed wavelength by wavelength. Beetle shells do the same without the arithmetic. The shadow is the opening of Kafka’s story.</p>
+    <p>The handler is the small part of this repository. <a href="https://github.com/iladin/kafkafh">It’s on GitHub</a>, and so are <a href="https://iladin.github.io/">the compilers, fuzzers and other COBOL</a> it grew up with.</p>
+  </div>
+</section>
+</main>
+
+<button id="loupe" type="button" aria-pressed="false" hidden>Loupe</button>
+<noscript><style>#plate,#loupe{display:none}</style></noscript>
+<script type="module" src="js/page.js"></script>
+</body>
+</html>
