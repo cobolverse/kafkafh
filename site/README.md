@@ -1,6 +1,6 @@
 # The site
 
-<https://iladin.github.io/kafkafh/>. The page draws `src/kafkafh.c` and runs it.
+<https://cobolverse.github.io/kafkafh/>. The page draws `src/kafkafh.c` and runs it.
 
 ```sh
 make site                          # build/site, ready to serve

@@ -43,7 +43,7 @@ source.then((c) => {
       const h = document.createElement('h3'), p = document.createElement('p'), q = document.createElement('p'), a = document.createElement('a');
       if (!on) { p.textContent = 'Pick a part to see the function that is engraved on it.'; box.replaceChildren(p); return; }
       h.textContent = `${b.dataset.fn}()`; p.textContent = ORGAN[b.dataset.fn];
-      a.href = `https://github.com/iladin/kafkafh/blob/main/src/kafkafh.c#L${f.start}-L${f.end}`; a.textContent = `${f.end - f.start + 1} lines of kafkafh.c`; q.append(a);
+      a.href = `https://github.com/cobolverse/kafkafh/blob/main/src/kafkafh.c#L${f.start}-L${f.end}`; a.textContent = `${f.end - f.start + 1} lines of kafkafh.c`; q.append(a);
       box.replaceChildren(h, p, q);
     });
   }

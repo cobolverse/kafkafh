@@ -1,6 +1,6 @@
 name: Pages
 
-# Builds https://iladin.github.io/kafkafh/ from the current source: the page
+# Builds https://cobolverse.github.io/kafkafh/ from the current source: the page
 # shows src/kafkafh.c and runs it, so it has to be rebuilt when that changes.
 # Pull requests build and test; main also deploys.
 on:

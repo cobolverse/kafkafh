@@ -1,8 +1,8 @@
 # kafkafh: Kafka topics as COBOL sequential files
 
-[![An iridescent stag beetle, shaded with lines of C source](site/assets/card.jpg)](https://iladin.github.io/kafkafh/)
+[![An iridescent stag beetle, shaded with lines of C source](site/assets/card.jpg)](https://cobolverse.github.io/kafkafh/)
 
-**[Run it in your browser](https://iladin.github.io/kafkafh/)**: the real
+**[Run it in your browser](https://cobolverse.github.io/kafkafh/)**: the real
 handler and the sample programs as WebAssembly, with a stand-in broker.
 
 ```cobol
