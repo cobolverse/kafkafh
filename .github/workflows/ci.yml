@@ -15,8 +15,8 @@ jobs:
   e2e:
     uses: cobolverse/.github/.github/workflows/cobol-ci.yml@main
     with:
-      name: GnuCOBOL 3.1 + Kafka 3.9
-      runs-on: ubuntu-24.04
+      name: GnuCOBOL 3.2 + Kafka 3.9
+      runs-on: ubuntu-latest
       gnucobol: true
       apt: librdkafka-dev
       env: |
