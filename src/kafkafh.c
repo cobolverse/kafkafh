@@ -65,6 +65,12 @@
  * LDCOMPX4 / STCOMPX4 macros from libcob read and write.
  */
 
+/* strdup and strtok_r are POSIX: say so, because GnuCOBOL 3.2's cob-config
+ * flags select strict ISO C, and GCC 14+ makes implicit declarations errors */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
+
 #include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
