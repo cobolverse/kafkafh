@@ -13,27 +13,23 @@ permissions:
 
 jobs:
   e2e:
-    name: GnuCOBOL 3.1 + Kafka 3.9
-    runs-on: ubuntu-24.04
-    env:
-      COB_KAFKA_BROKERS: localhost:9092
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install GnuCOBOL and librdkafka
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q gnucobol3 librdkafka-dev
-
-      - name: Start Kafka
-        run: ./test/kafka-up.sh
-
-      - name: Build
-        run: make all
-
-      - name: End-to-end test
-        run: make test
-
-      - name: Broker log on failure
-        if: failure()
-        run: docker logs kafkafh-broker 2>&1 | tail -100
+    uses: cobolverse/.github/.github/workflows/cobol-ci.yml@shared-ci
+    with:
+      name: GnuCOBOL 3.1 + Kafka 3.9
+      runs-on: ubuntu-24.04
+      gnucobol: true
+      apt: librdkafka-dev
+      env: |
+        COB_KAFKA_BROKERS=localhost:9092
+      run: |
+        # the broker log on failure
+        trap 'rc=$?; if [ $rc -ne 0 ]; then docker logs kafkafh-broker 2>&1 | tail -100; fi' EXIT
+        echo "::group::Start Kafka"
+        ./test/kafka-up.sh
+        echo "::endgroup::"
+        echo "::group::Build"
+        make all
+        echo "::endgroup::"
+        echo "::group::End-to-end test"
+        make test
+        echo "::endgroup::"
