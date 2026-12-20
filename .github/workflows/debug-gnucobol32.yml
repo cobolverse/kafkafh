@@ -19,8 +19,8 @@ jobs:
           cobc -g -fcallfh=KAFKAFH -x -o kstat ../examples/kstat.cob ../build/kafkafh.o -lrdkafka 2>/dev/null
           cobc -C -fcallfh=KAFKAFH -o kstat.c ../examples/kstat.cob 2>/dev/null; ls
           export DD_KSTAT=Kafka:none-io KSTAT_MODE=IO
-          gdb -q -batch -ex run -ex bt -ex 'frame 0' -ex 'list' -ex 'info locals' ./kstat 2>&1 | tail -60
-          echo ======; sed -n '1,40p;120,215p;600,700p' kstat.c
+          gdb -q -batch -ex run -ex bt -ex 'x/6i $pc-12' -ex 'info registers' -ex 'p frame_ptr' -ex 'p &frame_stack[0]' -ex 'p *cob_glob_ptr' ./kstat 2>&1 | tail -80
+          echo ======; sed -n '40,125p' kstat.c; grep -n 'l_1:' -A30 kstat.c | head -50
           echo ====== disk file, failed OPEN INPUT, through the handler
           DD_KSTAT=/nonexistent/x KSTAT_MODE=INPUT ./kstat; echo "rc=$?"
           echo ====== disk file, failed OPEN INPUT, no handler
