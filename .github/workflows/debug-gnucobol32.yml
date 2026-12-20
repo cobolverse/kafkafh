@@ -20,7 +20,14 @@ jobs:
           cobc -C -fcallfh=KAFKAFH -o kstat.c ../examples/kstat.cob 2>/dev/null; ls
           export DD_KSTAT=Kafka:none-io KSTAT_MODE=IO
           gdb -q -batch -ex run -ex bt -ex 'frame 0' -ex 'list' -ex 'info locals' ./kstat 2>&1 | tail -60
-          echo ======; grep -n 'cob_open\|cob_extfh\|fcd\|KAFKAFH' kstat.c | head -40
+          echo ======; sed -n '1,40p;120,215p;600,700p' kstat.c
+          echo ====== disk file, failed OPEN INPUT, through the handler
+          DD_KSTAT=/nonexistent/x KSTAT_MODE=INPUT ./kstat; echo "rc=$?"
+          echo ====== disk file, failed OPEN INPUT, no handler
+          cobc -g -x -o plain ../examples/kstat.cob 2>/dev/null
+          DD_KSTAT=/nonexistent/x KSTAT_MODE=INPUT ./plain; echo "rc=$?"
+          echo ====== disk file OPEN I-O failure, handler
+          DD_KSTAT=/nonexistent/x KSTAT_MODE=IO ./kstat; echo "rc=$?"
       - name: OPEN I-O (no broker needed) under gdb
         run: |
           cd build
