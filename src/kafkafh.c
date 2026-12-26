@@ -65,12 +65,19 @@
  * LDCOMPX4 / STCOMPX4 macros from libcob read and write.
  */
 
+/* strdup and strtok_r are POSIX: say so, because GnuCOBOL 3.2's cob-config
+ * flags select strict ISO C, and GCC 14+ makes implicit declarations errors */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
+
 #include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <libcob.h>                 /* FCD3, EXTFH(), opcode constants */
 #include <librdkafka/rdkafka.h>
@@ -114,6 +121,8 @@ typedef struct {
     /* output side: set by the delivery report callback */
     long     delivery_errors;
     char     last_error[256];
+
+    void    *cobfile;           /* the program's cob_file (libcob 3.2)   */
 } kfh_file;
 
 /* ------------------------------------------------------------------ */
@@ -447,7 +456,24 @@ static int open_input(kfh_file *kf, FCD3 *fcd, rd_kafka_conf_t *conf)
     free(ids);
 
     if (!kf->from_beginning) {
-        rd_kafka_resp_err_t e = rd_kafka_committed(kf->rk, tp, kf->timeout_ms);
+        /* Right after a broker starts, or the first time a group is used,
+         * the group coordinator may not be ready yet: newer librdkafka
+         * returns that instead of waiting, so wait and ask again. */
+        rd_kafka_resp_err_t e;
+        int waited = 0;
+        for (;;) {
+            e = rd_kafka_committed(kf->rk, tp, kf->timeout_ms);
+            if ((e != RD_KAFKA_RESP_ERR_NOT_COORDINATOR
+                 && e != RD_KAFKA_RESP_ERR_COORDINATOR_NOT_AVAILABLE
+                 && e != RD_KAFKA_RESP_ERR_COORDINATOR_LOAD_IN_PROGRESS)
+                || waited >= kf->timeout_ms)
+                break;
+            {
+                struct timespec ts = { 0, 200 * 1000000L };
+                nanosleep(&ts, NULL);
+            }
+            waited += 200;
+        }
         if (e) {
             kfh_log(kf->topic, "can't fetch committed offsets: %s", rd_kafka_err2str(e));
             rd_kafka_topic_partition_list_destroy(tp);
@@ -808,8 +834,65 @@ static int do_close(kfh_file *kf, FCD3 *fcd)
 }
 
 /* ------------------------------------------------------------------ */
+/* GnuCOBOL 3.2.0: tell libcob which file failed                       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * When a callable file handler returns an error status, libcob 3.2.0
+ * raises the I-O exception but never sets cob_error_file, and the
+ * program's default error handler then reads through that NULL pointer
+ * (a SIGSEGV, "attempt to reference invalid memory address").  Later
+ * libcob sets it itself.  So at OPEN we learn the program's cob_file for
+ * this FCD, and after every error we point cob_error_file at it.
+ *
+ * libcob keeps no public FCD -> cob_file map, but its own EXTFH() finds
+ * the cob_file for an FCD and records it as the error file on any
+ * operation.  An UNLOCK on a file libcob sees as closed touches nothing
+ * else; the FCD and the previous error file are put back afterwards.
+ */
+#if defined(__LIBCOB_RELEASE) && __LIBCOB_RELEASE >= 30200
+#define KFH_SET_ERROR_FILE 1
+#endif
+
+static void *libcob_file_for(FCD3 *fcd)
+{
+#ifdef KFH_SET_ERROR_FILE
+    cob_global *g = cob_get_global_ptr();
+    cob_file *before, *f;
+    unsigned char op[2];
+    FCD3 saved;
+
+    if (!g) return NULL;
+    before = g->cob_error_file;
+    saved = *fcd;
+    STCOMPX2(OP_UNLOCK_REC, op);
+    (void)EXTFH(op, fcd);
+    *fcd = saved;
+    f = g->cob_error_file;
+    g->cob_error_file = before;
+    return f;
+#else
+    (void)fcd;
+    return NULL;
+#endif
+}
+
+static void set_error_file(FCD3 *fcd, void *cobfile)
+{
+#ifdef KFH_SET_ERROR_FILE
+    cob_global *g = cob_get_global_ptr();
+    if (g && cobfile && fcd->fileStatus[0] != '0')
+        g->cob_error_file = cobfile;
+#else
+    (void)fcd; (void)cobfile;
+#endif
+}
+
+/* ------------------------------------------------------------------ */
 /* The entry point named by -fcallfh                                   */
 /* ------------------------------------------------------------------ */
+
+static int kafka_op(kfh_file *kf, FCD3 *fcd, int op);
 
 int KAFKAFH(unsigned char *opcode, FCD3 *fcd)
 {
@@ -817,7 +900,38 @@ int KAFKAFH(unsigned char *opcode, FCD3 *fcd)
     kfh_file *kf = fcd->fileHandle;
 
     if (kf && kf->magic == KFH_MAGIC) {
-        /* A Kafka file that is open */
+        /* A Kafka file that is open (CLOSE frees kf, so keep cobfile) */
+        void *cobfile = kf->cobfile;
+        int rc = kafka_op(kf, fcd, op);
+        set_error_file(fcd, cobfile);
+        return rc;
+    }
+
+    /* Not an open Kafka file.  Is this an OPEN of one? */
+    if ((op & 0xFFF0) == 0xFA00) {
+        char *name = fcd_name(fcd);
+        char *spec = name ? kafka_spec(name) : NULL;
+        free(name);
+        if (spec) {
+            /* before do_open: libcob still sees the file as closed */
+            void *cobfile = libcob_file_for(fcd);
+            int rc = do_open(fcd, spec, op);
+            free(spec);
+            if (fcd->fileStatus[0] == '0' && fcd->fileHandle)
+                ((kfh_file *)fcd->fileHandle)->cobfile = cobfile;
+            set_error_file(fcd, cobfile);
+            return rc;
+        }
+    }
+
+    /* Everything else is an ordinary file: libcob's own handler. */
+    return EXTFH(opcode, fcd);
+}
+
+/* One operation on an open Kafka file */
+static int kafka_op(kfh_file *kf, FCD3 *fcd, int op)
+{
+    {
         switch (op) {
         case OP_CLOSE: case OP_CLOSE_LOCK: case OP_CLOSE_NO_REWIND:
         case OP_CLOSE_REEL: case OP_CLOSE_REMOVE: case OP_CLOSE_NOREWIND:
@@ -844,19 +958,4 @@ int KAFKAFH(unsigned char *opcode, FCD3 *fcd)
             return finish(fcd, "47");
         }
     }
-
-    /* Not an open Kafka file.  Is this an OPEN of one? */
-    if ((op & 0xFFF0) == 0xFA00) {
-        char *name = fcd_name(fcd);
-        char *spec = name ? kafka_spec(name) : NULL;
-        free(name);
-        if (spec) {
-            int rc = do_open(fcd, spec, op);
-            free(spec);
-            return rc;
-        }
-    }
-
-    /* Everything else is an ordinary file: libcob's own handler. */
-    return EXTFH(opcode, fcd);
 }
